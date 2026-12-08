@@ -1,4 +1,6 @@
 import 'package:dio/dio.dart';
+import 'package:redfugio_frontend2/features/authentication/models/category_model.dart';
+import 'package:redfugio_frontend2/features/authentication/models/resource_model.dart';
 import 'package:redfugio_frontend2/features/authentication/models/user_model.dart';
 import 'package:redfugio_frontend2/features/resources/models/recurso.dart';
 
@@ -236,6 +238,72 @@ class ApiService {
         return e.response?.data;
       }
       throw Exception('Error al actualizar usuario: ${e.message}');
+    }
+  }
+
+  //GET RESOURCES (modelo completo) --> ENTREGA 2
+  Future<List<ResourceModel>> getResourceModels(
+    String token, {
+    double? latitud,
+    double? longitud,
+    double? radioKm,
+    int? categoryId,
+    bool? abierto,
+  }) async {
+    try {
+      final respuesta = await _dio.get(
+        '/resources',
+        queryParameters: {
+          if (latitud != null) 'lat': latitud,
+          if (longitud != null) 'lng': longitud,
+          if (radioKm != null) 'radius_km': radioKm,
+          if (categoryId != null) 'category_id': categoryId,
+          if (abierto == true) 'open_now': true,
+        },
+        options: Options(
+          headers: {
+            'Authorization': 'Bearer $token',
+          },
+        ),
+      );
+
+      if (respuesta.data['success'] == true) {
+        final List<dynamic> json = respuesta.data['data'];
+        final List<ResourceModel> recursos =
+            json.map((p) => ResourceModel.fromJson(p)).toList();
+        return recursos;
+      } else {
+        throw Exception(
+            respuesta.data['message'] ?? 'Error al obtener recursos');
+      }
+    } on DioException catch (e) {
+      throw Exception('Error en GET /resources: ${e.message}');
+    }
+  }
+
+  //GET CATEGORIES (modelo completo) --> ENTREGA 2
+  Future<List<CategoryModel>> getCategoryModels(String token) async {
+    try {
+      final respuesta = await _dio.get(
+        '/categories',
+        options: Options(
+          headers: {
+            'Authorization': 'Bearer $token',
+          },
+        ),
+      );
+
+      if (respuesta.data['success'] == true) {
+        final List<dynamic> json = respuesta.data['data'];
+        final List<CategoryModel> categorias =
+            json.map((c) => CategoryModel.fromJson(c)).toList();
+        return categorias;
+      } else {
+        throw Exception(
+            respuesta.data['message'] ?? 'Error al obtener categorías');
+      }
+    } on DioException catch (e) {
+      throw Exception('Error en GET /categories: ${e.message}');
     }
   }
 }
