@@ -1,16 +1,63 @@
-
 import 'package:dio/dio.dart';
 import 'package:redfugio_frontend2/features/authentication/models/user_model.dart';
+import 'package:redfugio_frontend2/features/resources/models/recurso.dart';
+
 class ApiService {
+  ApiService({Dio? dio})
+    : _dio = dio ??
+          Dio(
+            BaseOptions(
+              baseUrl: 'https://redfugioapi.iaknowhow.es/public/api',
+              headers: {'Accept': 'application/json'},
+            ),
+          );
+
+  final Dio _dio;
+
+  Future<List<Recurso>> getResources(
+    String token, {
+    ({double latitud, double longitud})? posicion,
+    bool abiertoAhora = false,
+  }) async {
+    final datos = await _getCatalogo('/resources', token, {
+      if (posicion != null) 'lat': posicion.latitud,
+      if (posicion != null) 'lng': posicion.longitud,
+      if (abiertoAhora) 'open_now': true,
+    });
+    return datos.map(Recurso.fromJson).toList();
+  }
+
+  Future<List<String>> getCategories(String token) async {
+    final datos = await _getCatalogo('/categories', token);
+    return datos
+        .map((categoria) => (categoria['name'] as String).trim())
+        .where((nombre) => nombre.isNotEmpty)
+        .toSet()
+        .toList();
+  }
 
   //CONEXION API
-  final Dio _dio= Dio(
-    BaseOptions(
-      baseUrl: 'https://redfugioapi.iaknowhow.es/public/api',
-      headers:{
-        'Accept': 'application/json'
-      })
-  );
+  Future<List<Map<String, dynamic>>> _getCatalogo(
+    String ruta,
+    String token, [
+    Map<String, dynamic>? parametros,
+  ]) async {
+    final respuesta = await _dio.get<Map<String, dynamic>>(
+      ruta,
+      queryParameters: parametros,
+      options: Options(
+        headers: {'Authorization': 'Bearer $token'},
+        connectTimeout: const Duration(seconds: 12),
+        receiveTimeout: const Duration(seconds: 15),
+      ),
+    );
+    final cuerpo = respuesta.data;
+    final datos = cuerpo?['data'];
+    if (cuerpo?['success'] != true || datos is! List) {
+      throw const FormatException('Respuesta de catálogo no válida');
+    }
+    return datos.cast<Map<String, dynamic>>();
+  }
 
   //PETICIONES 
 
