@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:redfugio_frontend2/core/storage/cache_datos.dart';
 import 'package:redfugio_frontend2/features/authentication/models/category_model.dart';
 import 'package:redfugio_frontend2/features/authentication/models/resource_model.dart';
 import 'package:redfugio_frontend2/features/authentication/models/user_model.dart';
@@ -39,27 +40,47 @@ class ApiService {
         .toList();
   }
 
+  //MODO OFFLINE
+  final _cache = CacheDatos();
+
+  // Si los últimos datos vienen de la caché (sin conexión), aquí está la
+  // fecha en que se guardaron. Si vienen de internet, es null.
+  DateTime? fechaDatosGuardados;
+
   //CONEXION API
   Future<List<Map<String, dynamic>>> _getCatalogo(
     String ruta,
     String token, [
     Map<String, dynamic>? parametros,
   ]) async {
-    final respuesta = await _dio.get<Map<String, dynamic>>(
-      ruta,
-      queryParameters: parametros,
-      options: Options(
-        headers: {'Authorization': 'Bearer $token'},
-        connectTimeout: const Duration(seconds: 12),
-        receiveTimeout: const Duration(seconds: 15),
-      ),
-    );
-    final cuerpo = respuesta.data;
-    final datos = cuerpo?['data'];
-    if (cuerpo?['success'] != true || datos is! List) {
-      throw const FormatException('Respuesta de catálogo no válida');
+    try {
+      final respuesta = await _dio.get<Map<String, dynamic>>(
+        ruta,
+        queryParameters: parametros,
+        options: Options(
+          headers: {'Authorization': 'Bearer $token'},
+          connectTimeout: const Duration(seconds: 12),
+          receiveTimeout: const Duration(seconds: 15),
+        ),
+      );
+      final cuerpo = respuesta.data;
+      final datos = cuerpo?['data'];
+      if (cuerpo?['success'] != true || datos is! List) {
+        throw const FormatException('Respuesta de catálogo no válida');
+      }
+      final lista = datos.cast<Map<String, dynamic>>();
+      await _cache.guardar(ruta, lista); // Hay conexión: guardamos copia
+      fechaDatosGuardados = null;
+      return lista;
+    } on DioException catch (e) {
+      // Si el servidor respondió (p. ej. 401), no es falta de conexión.
+      if (e.response != null) rethrow;
+      // Sin conexión: usamos lo guardado, si hay algo.
+      final guardado = await _cache.leer(ruta);
+      if (guardado == null) rethrow;
+      fechaDatosGuardados = guardado.fecha;
+      return guardado.datos;
     }
-    return datos.cast<Map<String, dynamic>>();
   }
 
   //PETICIONES 

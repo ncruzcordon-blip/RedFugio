@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'admin_page.dart';
-import 'home.dart';
+import 'package:redfugio_frontend2/Front-end/Admin_view/admin_page.dart';
+import 'package:redfugio_frontend2/Front-end/home.dart';
 import 'package:redfugio_frontend2/features/authentication/models/user_model.dart';
 import 'package:provider/provider.dart';
 import 'package:redfugio_frontend2/features/authentication/providers/auth_provider.dart';

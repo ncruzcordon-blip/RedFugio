@@ -299,6 +299,7 @@ class _ListadoState extends State<Listado> {
       itemBuilder: (context, index) => TarjetaRecurso(
         recurso: recursos[index],
         filtradoPorHorario: _filtro.abiertoAhora,
+        enCache: _api.fechaDatosGuardados != null,
       ),
     );
 
@@ -312,6 +313,11 @@ class _ListadoState extends State<Listado> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
             sliver: SliverMainAxisGroup(
               slivers: [
+                // Aviso amarillo si estamos sin conexión (modo offline).
+                if (_api.fechaDatosGuardados != null)
+                  SliverToBoxAdapter(
+                    child: AvisoSinConexion(fecha: _api.fechaDatosGuardados!),
+                  ),
                 if (visibles.isEmpty)
                   SliverToBoxAdapter(
                     child: Padding(
@@ -357,10 +363,12 @@ class TarjetaRecurso extends StatelessWidget {
     super.key,
     required this.recurso,
     required this.filtradoPorHorario,
+    this.enCache = false,
   });
 
   final ResourceModel recurso;
   final bool filtradoPorHorario;
+  final bool enCache; // true = datos guardados, sin conexión
 
   @override
   Widget build(BuildContext context) {
@@ -442,6 +450,12 @@ class TarjetaRecurso extends StatelessWidget {
                               tinta: const Color(0xFF105A55),
                             ),
                           horario,
+                          if (enCache)
+                            const _Etiqueta(
+                              texto: 'En caché',
+                              fondo: Color(0xFFEDF1F5),
+                              tinta: Color(0xFF475569),
+                            ),
                         ],
                       ),
                     ],
@@ -513,6 +527,45 @@ class _Etiqueta extends StatelessWidget {
             fontWeight: FontWeight.w600,
           ),
         ),
+      ),
+    );
+  }
+}
+
+// Aviso amarillo del modo offline: "Sin conexión — mostrando datos
+// guardados el 18/11 10:32". Lo usan el listado y el mapa.
+class AvisoSinConexion extends StatelessWidget {
+  const AvisoSinConexion({super.key, required this.fecha});
+
+  final DateTime fecha;
+
+  @override
+  Widget build(BuildContext context) {
+    String dos(int n) => n.toString().padLeft(2, '0');
+    final texto = '${dos(fecha.day)}/${dos(fecha.month)} '
+        '${dos(fecha.hour)}:${dos(fecha.minute)}';
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF1C9),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.cloud_off, color: Color(0xFF7F5000), size: 20),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Sin conexión — mostrando datos guardados el $texto',
+              style: const TextStyle(
+                color: Color(0xFF7F5000),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

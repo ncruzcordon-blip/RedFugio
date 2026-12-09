@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:redfugio_frontend2/features/authentication/providers/auth_provider.dart';
 
-import 'categoria_recurso.dart';
-import 'listado.dart';
-import 'resource_map.dart';
+import 'Usuario/categoria_recurso.dart';
+import 'Usuario/listado.dart';
+import 'Usuario/resource_map.dart';
 
 // Pantalla principal del usuario: dos pestañas abajo, "Mapa" (la primera)
 // y "Lista".

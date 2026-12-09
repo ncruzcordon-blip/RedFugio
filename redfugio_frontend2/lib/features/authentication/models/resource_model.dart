@@ -1,6 +1,5 @@
-// Modelo de un recurso devuelto por GET /resources (API v2.0):
-// { id, title, category, address, latitude, longitude, schedule_start,
-//   schedule_end, available_spots, is_emergency, image_url, distance_km }
+
+
 class ResourceModel {
   final int id;
   final String title;

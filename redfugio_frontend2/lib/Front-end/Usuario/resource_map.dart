@@ -85,7 +85,7 @@ class _MapaRecursosState extends State<MapaRecursos> {
   }
 
   // Ventana con todos los datos del recurso.
-  void _verDetalle(ResourceModel r) {
+  void verDetalle(ResourceModel r) {
     String hora(String texto) => texto.length >= 5 ? texto.substring(0, 5) : texto;
     showDialog(
       context: context,
@@ -247,7 +247,7 @@ class _MapaRecursosState extends State<MapaRecursos> {
             width: double.infinity,
             height: 48,
             child: ElevatedButton(
-              onPressed: () => _verDetalle(recurso),
+              onPressed: () => verDetalle(recurso),
               style: ElevatedButton.styleFrom(
                 backgroundColor: colorRecursos,
                 foregroundColor: Colors.white,
