@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:redfugio_frontend2/core/ubicacion.dart';
 import 'package:redfugio_frontend2/features/authentication/services/api_service.dart';
 import 'package:redfugio_frontend2/features/authentication/models/resource_model.dart';
 
@@ -29,7 +30,7 @@ class _ListadoState extends State<Listado> {
   late final ApiService _api = widget.api ?? ApiService();
   late Future<List<ResourceModel>> _recursos;
   List<String>? _categorias;
-  Position? _posicion;
+  LatLng? _posicion;
   bool _buscandoUbicacion = true;
   _Orden _orden = _Orden.proximidad;
   FiltroRecursos _filtro = (categorias: const {}, abiertoAhora: false);
@@ -41,26 +42,8 @@ class _ListadoState extends State<Listado> {
   }
 
   Future<List<ResourceModel>> _cargarConUbicacion() async {
-    Position? posicion;
-    try {
-      if (await Geolocator.isLocationServiceEnabled()) {
-        var permiso = await Geolocator.checkPermission();
-        if (permiso == LocationPermission.denied) {
-          permiso = await Geolocator.requestPermission();
-        }
-        if (permiso != LocationPermission.denied &&
-            permiso != LocationPermission.deniedForever) {
-          posicion = await Geolocator.getCurrentPosition(
-            locationSettings: const LocationSettings(
-              accuracy: LocationAccuracy.medium,
-              timeLimit: Duration(seconds: 10),
-            ),
-          );
-        }
-      }
-    } catch (_) {
-      // Si falla la ubicación, el catálogo se puede consultar igualmente.
-    }
+    // Si falla la ubicación (null), el catálogo se puede consultar igualmente.
+    final posicion = await buscarUbicacion();
     if (!mounted) return [];
     setState(() {
       _posicion = posicion ?? _posicion;

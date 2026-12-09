@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:geolocator/geolocator.dart';
+import 'package:redfugio_frontend2/core/ubicacion.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:redfugio_frontend2/features/authentication/models/resource_model.dart';
 import 'package:redfugio_frontend2/features/authentication/services/api_service.dart';
@@ -37,13 +37,20 @@ class _MapaRecursosState extends State<MapaRecursos> {
     _cargar();
   }
 
-  // Pide la ubicación y después los recursos a la API.
+  // 1. Busca la ubicación y centra el mapa en ella.
+  // 2. Pide los recursos a la API y los pinta.
   Future<void> _cargar() async {
     setState(() {
       _cargando = true;
       _hayError = false;
+      _seleccionado = null;
     });
-    final posicion = await _buscarUbicacion();
+
+    final posicion = await buscarUbicacion();
+    if (!mounted) return;
+    setState(() => _miPosicion = posicion);
+    if (posicion != null) _controladorMapa.move(posicion, 14);
+
     try {
       final recursos = await _api.getResources(
         widget.token,
@@ -54,34 +61,12 @@ class _MapaRecursosState extends State<MapaRecursos> {
       );
       // Solo se pueden pintar los que tienen coordenadas.
       _recursos = recursos.where((r) => r.latitud != null && r.longitud != null).toList();
-      if (posicion != null) _controladorMapa.move(posicion, 14);
     } catch (_) {
+      _recursos = [];
       _hayError = true;
     }
     if (!mounted) return;
-    setState(() {
-      _miPosicion = posicion;
-      _seleccionado = null;
-      _cargando = false;
-    });
-  }
-
-  // Devuelve la posición del usuario, o null si no se puede obtener.
-  Future<LatLng?> _buscarUbicacion() async {
-    try {
-      var permiso = await Geolocator.checkPermission();
-      if (permiso == LocationPermission.denied) {
-        permiso = await Geolocator.requestPermission();
-      }
-      if (permiso == LocationPermission.denied ||
-          permiso == LocationPermission.deniedForever) {
-        return null;
-      }
-      final p = await Geolocator.getCurrentPosition();
-      return LatLng(p.latitude, p.longitude);
-    } catch (_) {
-      return null; // ubicación desactivada o error
-    }
+    setState(() => _cargando = false);
   }
 
   // Ventana con todos los datos del recurso.
@@ -202,6 +187,28 @@ class _MapaRecursosState extends State<MapaRecursos> {
               child: ListTile(
                 title: const Text('No se pudieron cargar los recursos.'),
                 trailing: TextButton(onPressed: _cargar, child: const Text('Reintentar')),
+              ),
+            ),
+          // Aviso pequeño si no hay recursos (el mapa se sigue viendo).
+          if (!_cargando && !_hayError && _recursos.isEmpty)
+            Card(
+              margin: const EdgeInsets.all(16),
+              child: ListTile(
+                leading: const Icon(Icons.info_outline, color: colorRecursos),
+                title: Text('No hay recursos a menos de ${_radioKm.toInt()} km.'),
+                subtitle: const Text('Prueba con un radio mayor (botón de arriba).'),
+              ),
+            ),
+          // Aviso si no tenemos tu ubicación.
+          if (!_cargando && _miPosicion == null)
+            const Align(
+              alignment: Alignment.bottomLeft,
+              child: Card(
+                margin: EdgeInsets.fromLTRB(16, 16, 88, 24),
+                child: Padding(
+                  padding: EdgeInsets.all(12),
+                  child: Text('No se pudo obtener tu ubicación. Activa el GPS y da permiso a la app.'),
+                ),
               ),
             ),
           if (_seleccionado != null)

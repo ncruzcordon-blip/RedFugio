@@ -5,8 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:redfugio_frontend2/Front-end/Usuario/listado.dart';
 import 'package:redfugio_frontend2/features/authentication/services/api_service.dart';
 import 'package:redfugio_frontend2/features/authentication/models/resource_model.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  // Almacenamiento falso y vacío para la caché del modo offline.
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   const geolocalizacion = MethodChannel('flutter.baseflow.com/geolocator');
 
   testWidgets('Ordena por distancia, agrupa y combina los filtros', (
