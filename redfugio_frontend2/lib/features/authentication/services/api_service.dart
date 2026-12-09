@@ -2,7 +2,6 @@ import 'package:dio/dio.dart';
 import 'package:redfugio_frontend2/features/authentication/models/category_model.dart';
 import 'package:redfugio_frontend2/features/authentication/models/resource_model.dart';
 import 'package:redfugio_frontend2/features/authentication/models/user_model.dart';
-import 'package:redfugio_frontend2/features/resources/models/recurso.dart';
 
 class ApiService {
   ApiService({Dio? dio})
@@ -16,17 +15,19 @@ class ApiService {
 
   final Dio _dio;
 
-  Future<List<Recurso>> getResources(
+  Future<List<ResourceModel>> getResources(
     String token, {
     ({double latitud, double longitud})? posicion,
     bool abiertoAhora = false,
+    double? radioKm, // Radio de búsqueda (lo usa el mapa)
   }) async {
     final datos = await _getCatalogo('/resources', token, {
       if (posicion != null) 'lat': posicion.latitud,
       if (posicion != null) 'lng': posicion.longitud,
+      if (posicion != null && radioKm != null) 'radius_km': radioKm,
       if (abiertoAhora) 'open_now': true,
     });
-    return datos.map(Recurso.fromJson).toList();
+    return datos.map(ResourceModel.fromJson).toList();
   }
 
   Future<List<String>> getCategories(String token) async {

@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:redfugio_frontend2/Front-end/listado.dart';
 import 'package:redfugio_frontend2/features/authentication/services/api_service.dart';
-import 'package:redfugio_frontend2/features/resources/models/recurso.dart';
+import 'package:redfugio_frontend2/features/authentication/models/resource_model.dart';
 
 void main() {
   const geolocalizacion = MethodChannel('flutter.baseflow.com/geolocator');
@@ -163,15 +163,15 @@ void main() {
   test(
     'El horario nocturno abarca la medianoche y excluye la hora de cierre',
     () {
-      final recurso = Recurso.fromJson({
+      final recurso = ResourceModel.fromJson({
         'title': 'Albergue',
         'schedule_start': '20:00:00',
         'schedule_end': '08:00:00',
       });
-      expect(recurso.abiertoA(19 * 60 + 59), isFalse);
-      expect(recurso.abiertoA(20 * 60), isTrue);
-      expect(recurso.abiertoA(0), isTrue);
-      expect(recurso.abiertoA(8 * 60), isFalse);
+      expect(recurso.isOpenAt(19 * 60 + 59), isFalse);
+      expect(recurso.isOpenAt(20 * 60), isTrue);
+      expect(recurso.isOpenAt(0), isTrue);
+      expect(recurso.isOpenAt(8 * 60), isFalse);
     },
   );
 }

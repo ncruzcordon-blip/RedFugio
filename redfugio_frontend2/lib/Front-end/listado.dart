@@ -2,7 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:redfugio_frontend2/features/authentication/services/api_service.dart';
-import 'package:redfugio_frontend2/features/resources/models/recurso.dart';
+import 'package:redfugio_frontend2/features/authentication/models/resource_model.dart';
 
 import 'categoria_recurso.dart';
 import 'filtro_necesidad.dart';
@@ -27,7 +27,7 @@ class Listado extends StatefulWidget {
 
 class _ListadoState extends State<Listado> {
   late final ApiService _api = widget.api ?? ApiService();
-  late Future<List<Recurso>> _recursos;
+  late Future<List<ResourceModel>> _recursos;
   List<String>? _categorias;
   Position? _posicion;
   bool _buscandoUbicacion = true;
@@ -40,7 +40,7 @@ class _ListadoState extends State<Listado> {
     _recursos = _cargarConUbicacion();
   }
 
-  Future<List<Recurso>> _cargarConUbicacion() async {
+  Future<List<ResourceModel>> _cargarConUbicacion() async {
     Position? posicion;
     try {
       if (await Geolocator.isLocationServiceEnabled()) {
@@ -69,7 +69,7 @@ class _ListadoState extends State<Listado> {
     return _cargarRecursos();
   }
 
-  Future<List<Recurso>> _cargarRecursos() {
+  Future<List<ResourceModel>> _cargarRecursos() {
     final posicion = _posicion;
     return _api.getResources(
       widget.token,
@@ -224,7 +224,7 @@ class _ListadoState extends State<Listado> {
                     ),
                   ),
                 Expanded(
-                  child: FutureBuilder<List<Recurso>>(
+                  child: FutureBuilder<List<ResourceModel>>(
                     future: _recursos,
                     builder: _construirResultados,
                   ),
@@ -239,7 +239,7 @@ class _ListadoState extends State<Listado> {
 
   Widget _construirResultados(
     BuildContext context,
-    AsyncSnapshot<List<Recurso>> snapshot,
+    AsyncSnapshot<List<ResourceModel>> snapshot,
   ) {
     if (snapshot.connectionState == ConnectionState.waiting) {
       return const Center(
@@ -275,28 +275,28 @@ class _ListadoState extends State<Listado> {
     final visibles =
         snapshot.requireData.where((recurso) {
           return _filtro.categorias.isEmpty ||
-              _filtro.categorias.contains(claveCategoria(recurso.categoria));
+              _filtro.categorias.contains(claveCategoria(recurso.category));
         }).toList()..sort((a, b) {
-          final porDistancia = (a.distanciaKm ?? double.infinity).compareTo(
-            b.distanciaKm ?? double.infinity,
+          final porDistancia = (a.distanceKm ?? double.infinity).compareTo(
+            b.distanceKm ?? double.infinity,
           );
           return porDistancia != 0
               ? porDistancia
-              : a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase());
+              : a.title.toLowerCase().compareTo(b.title.toLowerCase());
         });
 
-    final grupos = <String, List<Recurso>>{};
+    final grupos = <String, List<ResourceModel>>{};
     if (_orden == _Orden.categoria) {
       for (final recurso in visibles) {
-        grupos.putIfAbsent(recurso.categoria, () => []).add(recurso);
+        grupos.putIfAbsent(recurso.category, () => []).add(recurso);
       }
     }
     final encabezados = grupos.keys.toList()
       ..sort((a, b) => claveCategoria(a).compareTo(claveCategoria(b)));
 
-    Widget tarjetas(List<Recurso> recursos) => SliverList.builder(
+    Widget tarjetas(List<ResourceModel> recursos) => SliverList.builder(
       itemCount: recursos.length,
-      itemBuilder: (context, index) => _TarjetaRecurso(
+      itemBuilder: (context, index) => TarjetaRecurso(
         recurso: recursos[index],
         filtradoPorHorario: _filtro.abiertoAhora,
       ),
@@ -351,26 +351,28 @@ class _ListadoState extends State<Listado> {
   }
 }
 
-class _TarjetaRecurso extends StatelessWidget {
-  const _TarjetaRecurso({
+// Tarjeta de un recurso. Es pública porque también la usa el mapa.
+class TarjetaRecurso extends StatelessWidget {
+  const TarjetaRecurso({
+    super.key,
     required this.recurso,
     required this.filtradoPorHorario,
   });
 
-  final Recurso recurso;
+  final ResourceModel recurso;
   final bool filtradoPorHorario;
 
   @override
   Widget build(BuildContext context) {
-    final estilo = estiloCategoria(recurso.categoria);
-    final distancia = recurso.distanciaKm;
+    final estilo = estiloCategoria(recurso.category);
+    final distancia = recurso.distanceKm;
     final ahora = TimeOfDay.now();
     final minutos = ahora.hour * 60 + ahora.minute;
     final horario = _etiquetaHorario(minutos);
 
     return Semantics(
       container: true,
-      label: recurso.categoria,
+      label: recurso.category,
       child: Card(
         color: Colors.white,
         margin: const EdgeInsets.only(bottom: 10),
@@ -414,16 +416,16 @@ class _TarjetaRecurso extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        recurso.nombre,
+                        recurso.title,
                         style: const TextStyle(
                           color: Color(0xFF172033),
                           fontWeight: FontWeight.w700,
                           fontSize: 16,
                         ),
                       ),
-                      if (recurso.direccion.isNotEmpty)
+                      if (recurso.address.isNotEmpty)
                         Text(
-                          recurso.direccion,
+                          recurso.address,
                           style: const TextStyle(color: Color(0xFF475569)),
                         ),
                       const SizedBox(height: 5),
@@ -454,8 +456,8 @@ class _TarjetaRecurso extends StatelessWidget {
   }
 
   Widget _etiquetaHorario(int minutos) {
-    final abierto = recurso.abiertoA(minutos);
-    final fin = recurso.fin;
+    final abierto = recurso.isOpenAt(minutos);
+    final fin = recurso.endMinutes;
     if (abierto == true && fin != null && (fin - minutos) % 1440 <= 60) {
       return _Etiqueta(
         texto: 'Cierra ${_formatearHora(fin)}',
@@ -471,8 +473,8 @@ class _TarjetaRecurso extends StatelessWidget {
       );
     }
     return _Etiqueta(
-      texto: abierto == false && recurso.inicio != null
-          ? 'Cerrado · Abre ${_formatearHora(recurso.inicio!)}'
+      texto: abierto == false && recurso.startMinutes != null
+          ? 'Cerrado · Abre ${_formatearHora(recurso.startMinutes!)}'
           : 'Horario sin indicar',
       fondo: const Color(0xFFEDF1F5),
       tinta: const Color(0xFF475569),
