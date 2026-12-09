@@ -1,8 +1,9 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:redfugio_frontend2/core/ubicacion.dart';
 import 'package:redfugio_frontend2/features/authentication/services/api_service.dart';
-import 'package:redfugio_frontend2/features/resources/models/recurso.dart';
+import 'package:redfugio_frontend2/features/authentication/models/resource_model.dart';
 
 import 'categoria_recurso.dart';
 import 'filtro_necesidad.dart';
@@ -27,9 +28,9 @@ class Listado extends StatefulWidget {
 
 class _ListadoState extends State<Listado> {
   late final ApiService _api = widget.api ?? ApiService();
-  late Future<List<Recurso>> _recursos;
+  late Future<List<ResourceModel>> _recursos;
   List<String>? _categorias;
-  Position? _posicion;
+  LatLng? _posicion;
   bool _buscandoUbicacion = true;
   _Orden _orden = _Orden.proximidad;
   FiltroRecursos _filtro = (categorias: const {}, abiertoAhora: false);
@@ -40,27 +41,9 @@ class _ListadoState extends State<Listado> {
     _recursos = _cargarConUbicacion();
   }
 
-  Future<List<Recurso>> _cargarConUbicacion() async {
-    Position? posicion;
-    try {
-      if (await Geolocator.isLocationServiceEnabled()) {
-        var permiso = await Geolocator.checkPermission();
-        if (permiso == LocationPermission.denied) {
-          permiso = await Geolocator.requestPermission();
-        }
-        if (permiso != LocationPermission.denied &&
-            permiso != LocationPermission.deniedForever) {
-          posicion = await Geolocator.getCurrentPosition(
-            locationSettings: const LocationSettings(
-              accuracy: LocationAccuracy.medium,
-              timeLimit: Duration(seconds: 10),
-            ),
-          );
-        }
-      }
-    } catch (_) {
-      // Si falla la ubicación, el catálogo se puede consultar igualmente.
-    }
+  Future<List<ResourceModel>> _cargarConUbicacion() async {
+    // Si falla la ubicación (null), el catálogo se puede consultar igualmente.
+    final posicion = await buscarUbicacion();
     if (!mounted) return [];
     setState(() {
       _posicion = posicion ?? _posicion;
@@ -69,7 +52,7 @@ class _ListadoState extends State<Listado> {
     return _cargarRecursos();
   }
 
-  Future<List<Recurso>> _cargarRecursos() {
+  Future<List<ResourceModel>> _cargarRecursos() {
     final posicion = _posicion;
     return _api.getResources(
       widget.token,
@@ -224,7 +207,7 @@ class _ListadoState extends State<Listado> {
                     ),
                   ),
                 Expanded(
-                  child: FutureBuilder<List<Recurso>>(
+                  child: FutureBuilder<List<ResourceModel>>(
                     future: _recursos,
                     builder: _construirResultados,
                   ),
@@ -239,7 +222,7 @@ class _ListadoState extends State<Listado> {
 
   Widget _construirResultados(
     BuildContext context,
-    AsyncSnapshot<List<Recurso>> snapshot,
+    AsyncSnapshot<List<ResourceModel>> snapshot,
   ) {
     if (snapshot.connectionState == ConnectionState.waiting) {
       return const Center(
@@ -275,30 +258,31 @@ class _ListadoState extends State<Listado> {
     final visibles =
         snapshot.requireData.where((recurso) {
           return _filtro.categorias.isEmpty ||
-              _filtro.categorias.contains(claveCategoria(recurso.categoria));
+              _filtro.categorias.contains(claveCategoria(recurso.category));
         }).toList()..sort((a, b) {
-          final porDistancia = (a.distanciaKm ?? double.infinity).compareTo(
-            b.distanciaKm ?? double.infinity,
+          final porDistancia = (a.distanceKm ?? double.infinity).compareTo(
+            b.distanceKm ?? double.infinity,
           );
           return porDistancia != 0
               ? porDistancia
-              : a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase());
+              : a.title.toLowerCase().compareTo(b.title.toLowerCase());
         });
 
-    final grupos = <String, List<Recurso>>{};
+    final grupos = <String, List<ResourceModel>>{};
     if (_orden == _Orden.categoria) {
       for (final recurso in visibles) {
-        grupos.putIfAbsent(recurso.categoria, () => []).add(recurso);
+        grupos.putIfAbsent(recurso.category, () => []).add(recurso);
       }
     }
     final encabezados = grupos.keys.toList()
       ..sort((a, b) => claveCategoria(a).compareTo(claveCategoria(b)));
 
-    Widget tarjetas(List<Recurso> recursos) => SliverList.builder(
+    Widget tarjetas(List<ResourceModel> recursos) => SliverList.builder(
       itemCount: recursos.length,
-      itemBuilder: (context, index) => _TarjetaRecurso(
+      itemBuilder: (context, index) => TarjetaRecurso(
         recurso: recursos[index],
         filtradoPorHorario: _filtro.abiertoAhora,
+        enCache: _api.fechaDatosGuardados != null,
       ),
     );
 
@@ -312,6 +296,11 @@ class _ListadoState extends State<Listado> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
             sliver: SliverMainAxisGroup(
               slivers: [
+                // Aviso amarillo si estamos sin conexión (modo offline).
+                if (_api.fechaDatosGuardados != null)
+                  SliverToBoxAdapter(
+                    child: AvisoSinConexion(fecha: _api.fechaDatosGuardados!),
+                  ),
                 if (visibles.isEmpty)
                   SliverToBoxAdapter(
                     child: Padding(
@@ -351,26 +340,30 @@ class _ListadoState extends State<Listado> {
   }
 }
 
-class _TarjetaRecurso extends StatelessWidget {
-  const _TarjetaRecurso({
+// Tarjeta de un recurso. Es pública porque también la usa el mapa.
+class TarjetaRecurso extends StatelessWidget {
+  const TarjetaRecurso({
+    super.key,
     required this.recurso,
     required this.filtradoPorHorario,
+    this.enCache = false,
   });
 
-  final Recurso recurso;
+  final ResourceModel recurso;
   final bool filtradoPorHorario;
+  final bool enCache; // true = datos guardados, sin conexión
 
   @override
   Widget build(BuildContext context) {
-    final estilo = estiloCategoria(recurso.categoria);
-    final distancia = recurso.distanciaKm;
+    final estilo = estiloCategoria(recurso.category);
+    final distancia = recurso.distanceKm;
     final ahora = TimeOfDay.now();
     final minutos = ahora.hour * 60 + ahora.minute;
     final horario = _etiquetaHorario(minutos);
 
     return Semantics(
       container: true,
-      label: recurso.categoria,
+      label: recurso.category,
       child: Card(
         color: Colors.white,
         margin: const EdgeInsets.only(bottom: 10),
@@ -414,16 +407,16 @@ class _TarjetaRecurso extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        recurso.nombre,
+                        recurso.title,
                         style: const TextStyle(
                           color: Color(0xFF172033),
                           fontWeight: FontWeight.w700,
                           fontSize: 16,
                         ),
                       ),
-                      if (recurso.direccion.isNotEmpty)
+                      if (recurso.address.isNotEmpty)
                         Text(
-                          recurso.direccion,
+                          recurso.address,
                           style: const TextStyle(color: Color(0xFF475569)),
                         ),
                       const SizedBox(height: 5),
@@ -440,6 +433,12 @@ class _TarjetaRecurso extends StatelessWidget {
                               tinta: const Color(0xFF105A55),
                             ),
                           horario,
+                          if (enCache)
+                            const _Etiqueta(
+                              texto: 'En caché',
+                              fondo: Color(0xFFEDF1F5),
+                              tinta: Color(0xFF475569),
+                            ),
                         ],
                       ),
                     ],
@@ -454,8 +453,8 @@ class _TarjetaRecurso extends StatelessWidget {
   }
 
   Widget _etiquetaHorario(int minutos) {
-    final abierto = recurso.abiertoA(minutos);
-    final fin = recurso.fin;
+    final abierto = recurso.isOpenAt(minutos);
+    final fin = recurso.endMinutes;
     if (abierto == true && fin != null && (fin - minutos) % 1440 <= 60) {
       return _Etiqueta(
         texto: 'Cierra ${_formatearHora(fin)}',
@@ -471,8 +470,8 @@ class _TarjetaRecurso extends StatelessWidget {
       );
     }
     return _Etiqueta(
-      texto: abierto == false && recurso.inicio != null
-          ? 'Cerrado · Abre ${_formatearHora(recurso.inicio!)}'
+      texto: abierto == false && recurso.startMinutes != null
+          ? 'Cerrado · Abre ${_formatearHora(recurso.startMinutes!)}'
           : 'Horario sin indicar',
       fondo: const Color(0xFFEDF1F5),
       tinta: const Color(0xFF475569),
@@ -511,6 +510,45 @@ class _Etiqueta extends StatelessWidget {
             fontWeight: FontWeight.w600,
           ),
         ),
+      ),
+    );
+  }
+}
+
+// Aviso amarillo del modo offline: "Sin conexión — mostrando datos
+// guardados el 18/11 10:32". Lo usan el listado y el mapa.
+class AvisoSinConexion extends StatelessWidget {
+  const AvisoSinConexion({super.key, required this.fecha});
+
+  final DateTime fecha;
+
+  @override
+  Widget build(BuildContext context) {
+    String dos(int n) => n.toString().padLeft(2, '0');
+    final texto = '${dos(fecha.day)}/${dos(fecha.month)} '
+        '${dos(fecha.hour)}:${dos(fecha.minute)}';
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF1C9),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.cloud_off, color: Color(0xFF7F5000), size: 20),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Sin conexión — mostrando datos guardados el $texto',
+              style: const TextStyle(
+                color: Color(0xFF7F5000),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
