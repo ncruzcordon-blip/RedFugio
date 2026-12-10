@@ -6,8 +6,7 @@ import 'Usuario/categoria_recurso.dart';
 import 'Usuario/listado.dart';
 import 'Usuario/resource_map.dart';
 
-// Pantalla principal del usuario: dos pestañas abajo, "Mapa" (la primera)
-// y "Lista".
+// Pantalla principal del usuario: dos pestañas abajo, "Mapa" y "Lista"
 class Home extends StatefulWidget {
   const Home({super.key});
 

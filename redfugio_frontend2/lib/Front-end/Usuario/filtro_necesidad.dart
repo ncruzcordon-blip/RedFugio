@@ -43,6 +43,8 @@ class _FiltroNecesidadState extends State<FiltroNecesidad> {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const LinearProgressIndicator(color: colorRecursos);
               }
+
+//SIN CATEGORIAS
               if (snapshot.hasError) {
                 return ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -69,6 +71,8 @@ class _FiltroNecesidadState extends State<FiltroNecesidad> {
             },
           ),
           const Divider(height: 24),
+
+//ELEGIR SOLO ABIERTOS
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Abierto ahora'),
@@ -78,6 +82,8 @@ class _FiltroNecesidadState extends State<FiltroNecesidad> {
             onChanged: (valor) => setState(() => _abiertoAhora = valor),
           ),
           const SizedBox(height: 8),
+
+//LIMPIAR FILTROS
           Row(
             children: [
               Expanded(
@@ -119,6 +125,7 @@ class _FiltroNecesidadState extends State<FiltroNecesidad> {
     );
   }
 
+//MOSTRAR CATEGORIAS DISPONIBLES
   Widget _chipCategoria(String nombre) {
     final clave = claveCategoria(nombre);
     final seleccionada = _seleccionadas.contains(clave);

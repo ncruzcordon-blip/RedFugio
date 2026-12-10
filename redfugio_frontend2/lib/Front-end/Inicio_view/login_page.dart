@@ -75,8 +75,8 @@ class _LoginPageState extends State<LoginPage>{
             children: [
 
               Image.asset('assets/images/logoRedFugio.png',
-                width: 80,
-                height: 80,
+                width: 100,
+                height: 100,
                 fit: BoxFit.contain,
               ),
 

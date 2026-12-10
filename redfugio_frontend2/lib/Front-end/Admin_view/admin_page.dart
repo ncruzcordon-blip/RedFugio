@@ -90,7 +90,7 @@ class _AdminState extends State<Admin>{
       default:
         return;
     }
-    //comprobar si el wir¡dget sigue montado o no
+    //comprobar si el widget sigue montado o no
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(exito ? 'Operación realizada correctamente.' : (accion == 'editar' ? provider.actionErrorMessage : null) ?? 'No se ha podido realizar la operación.'),

@@ -4,12 +4,12 @@ import 'package:latlong2/latlong.dart';
 import 'package:redfugio_frontend2/core/ubicacion.dart';
 import 'package:redfugio_frontend2/features/authentication/services/api_service.dart';
 import 'package:redfugio_frontend2/features/authentication/models/resource_model.dart';
-
 import 'categoria_recurso.dart';
 import 'filtro_necesidad.dart';
 
 enum _Orden { proximidad, categoria }
 
+//recibe el token de sesion y apiService, sino hay se crea
 class Listado extends StatefulWidget {
   const Listado({
     super.key,
@@ -52,6 +52,7 @@ class _ListadoState extends State<Listado> {
     return _cargarRecursos();
   }
 
+//recursos de la API con token y coordenadas
   Future<List<ResourceModel>> _cargarRecursos() {
     final posicion = _posicion;
     return _api.getResources(
@@ -72,6 +73,7 @@ class _ListadoState extends State<Listado> {
     }
   }
 
+//pedir categorias
   Future<List<String>> _cargarCategorias() async {
     return _categorias ??= await _api.getCategories(widget.token);
   }
@@ -220,10 +222,8 @@ class _ListadoState extends State<Listado> {
     );
   }
 
-  Widget _construirResultados(
-    BuildContext context,
-    AsyncSnapshot<List<ResourceModel>> snapshot,
-  ) {
+//muestra segun el estado de la consulta
+  Widget _construirResultados(BuildContext context, AsyncSnapshot<List<ResourceModel>> snapshot) {
     if (snapshot.connectionState == ConnectionState.waiting) {
       return const Center(
         child: CircularProgressIndicator(color: colorRecursos),
@@ -452,6 +452,7 @@ class TarjetaRecurso extends StatelessWidget {
     );
   }
 
+//FORMATO DE ETIQUETAS DE HORARIO
   Widget _etiquetaHorario(int minutos) {
     final abierto = recurso.isOpenAt(minutos);
     final fin = recurso.endMinutes;
